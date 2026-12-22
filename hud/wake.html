@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Added locally (not upstream): the full-screen moment when Jarvis is called. A see-through page over the whole
+     desktop; window.play() runs it once (about two seconds) and it leaves nothing behind. Clicks pass through. -->
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+</style></head>
+<body><canvas id="c"></canvas>
+<script>
+'use strict';
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W = 0, H = 0, raf = 0, t0 = 0, sparks = [], labels = [];
+const DUR = 2.3, TAU = Math.PI * 2;
+const CY = '120,235,255', WH = '255,255,255', GD = '255,214,150';
+function size() { W = cv.width = Math.round(innerWidth); H = cv.height = Math.round(innerHeight); }
+addEventListener('resize', size); size();
+const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const win = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+function clock() { const d = new Date(), p = n => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+
+function frame(now) {
+  const t = (now - t0) / 1000;
+  g.clearRect(0, 0, W, H);
+  if (t > DUR) { raf = 0; return; }
+  const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) * 0.62;
+  const out = 1 - win(t, 1.55, DUR);                        /* everything fades together at the end */
+
+  /* the desktop dims for a breath, so the light has something to stand on */
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = 'rgba(0,10,24,' + (0.42 * Math.sin(Math.PI * win(t, 0, 1.7)) * out).toFixed(3) + ')';
+  g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+
+  /* 1. the flash at the centre */
+  { const k = Math.exp(-t * 6.5), r = 160 + 900 * ease(t / 0.5);
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+    gr.addColorStop(0, 'rgba(' + WH + ',' + (0.95 * k).toFixed(3) + ')'); gr.addColorStop(0.18, 'rgba(' + CY + ',' + (0.55 * k).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(' + CY + ',0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+
+  /* 2. light rays turning slowly */
+  { const k = Math.sin(Math.PI * win(t, 0.02, 1.2)) * out; g.save(); g.translate(cx, cy); g.rotate(t * 0.35);
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, len = R * (0.45 + 0.55 * ((i * 7) % 5) / 4) * ease(t / 0.7);
+      const gr = g.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
+      gr.addColorStop(0, 'rgba(' + CY + ',' + (0.30 * k).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + CY + ',0)');
+      g.strokeStyle = gr; g.lineWidth = 1 + (i % 3); g.beginPath(); g.moveTo(Math.cos(a) * 70, Math.sin(a) * 70); g.lineTo(Math.cos(a) * len, Math.sin(a) * len); g.stroke(); }
+    g.restore(); }
+
+  /* 3. shock rings that run off the edges of the screen, each with a dial of ticks on its front */
+  for (let i = 0; i < 5; i++) { const p = win(t, i * 0.11, i * 0.11 + 1.25); if (p <= 0 || p >= 1) continue;
+    const r = 40 + R * ease(p), a = Math.pow(1 - p, 1.4) * out;
+    g.strokeStyle = 'rgba(' + (i === 0 ? WH : CY) + ',' + (0.85 * a).toFixed(3) + ')'; g.lineWidth = (i === 0 ? 5 : 2.2) * (1 - p * 0.6);
+    g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(' + CY + ',' + (0.22 * a).toFixed(3) + ')'; g.lineWidth = 26 * (1 - p); g.beginPath(); g.arc(cx, cy, r - 16, 0, TAU); g.stroke();
+    if (i < 2) { g.strokeStyle = 'rgba(' + CY + ',' + (0.7 * a).toFixed(3) + ')'; g.lineWidth = 1.5; g.beginPath();
+      for (let k = 0; k < 120; k++) { const an = k / 120 * TAU + t * (i ? -0.4 : 0.4), l = k % 10 === 0 ? 26 : k % 5 === 0 ? 15 : 7;
+        g.moveTo(cx + Math.cos(an) * (r + 8), cy + Math.sin(an) * (r + 8)); g.lineTo(cx + Math.cos(an) * (r + 8 + l), cy + Math.sin(an) * (r + 8 + l)); }
+      g.stroke(); } }
+
+  /* 4. a grid that the first wave lights up as it passes */
+  { const front = 40 + R * ease(win(t, 0, 1.25)), step = 64, k = out;
+    g.lineWidth = 1;
+    for (let x = cx % step; x < W; x += step) for (let y = cy % step; y < H; y += step) {
+      const d = Math.hypot(x - cx, y - cy), near = Math.max(0, 1 - Math.abs(d - front) / 150);
+      if (near <= 0.02) continue;
+      g.strokeStyle = 'rgba(' + CY + ',' + (0.55 * near * k).toFixed(3) + ')';
+      g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); g.stroke(); } }
+
+  /* 5. a scan line from top to bottom */
+  { const p = win(t, 0.18, 1.05); if (p > 0 && p < 1) { const y = H * ease(p), a = Math.sin(Math.PI * p) * out;
+      const gr = g.createLinearGradient(0, y - 130, 0, y); gr.addColorStop(0, 'rgba(' + CY + ',0)'); gr.addColorStop(1, 'rgba(' + CY + ',' + (0.20 * a).toFixed(3) + ')');
+      g.fillStyle = gr; g.fillRect(0, y - 130, W, 130);
+      g.fillStyle = 'rgba(' + WH + ',' + (0.9 * a).toFixed(3) + ')'; g.fillRect(0, y - 1, W, 2); } }
+
+  /* 6. sparks thrown outward */
+  for (const s of sparks) { const p = win(t, s.d, s.d + s.life); if (p <= 0 || p >= 1) continue;
+    const r = s.r0 + s.v * ease(p), r1 = Math.max(0, r - s.tail * (1 - p));
+    g.strokeStyle = 'rgba(' + (s.gold ? GD : CY) + ',' + (0.9 * (1 - p) * out).toFixed(3) + ')'; g.lineWidth = s.w;
+    g.beginPath(); g.moveTo(cx + Math.cos(s.a) * r1, cy + Math.sin(s.a) * r1); g.lineTo(cx + Math.cos(s.a) * r, cy + Math.sin(s.a) * r); g.stroke(); }
+
+  /* 7. the edge of the screen lights up, corner brackets lock in, status text types itself */
+  { const k = Math.sin(Math.PI * win(t, 0.08, DUR + 0.2)) * out, e = 120;
+    for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [[0, 0, 0, e, 0, 0, W, e], [0, H, 0, H - e, 0, H - e, W, e], [0, 0, e, 0, 0, 0, e, H], [W, 0, W - e, 0, W - e, 0, e, H]]) {
+      const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(' + CY + ',' + (0.50 * k).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + CY + ',0)');
+      g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); }
+    const m = 34 + 60 * (1 - ease(win(t, 0.1, 0.55))), L = 90, a = win(t, 0.1, 0.4) * out;
+    g.strokeStyle = 'rgba(' + WH + ',' + (0.95 * a).toFixed(3) + ')'; g.lineWidth = 3; g.beginPath();
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const x = sx > 0 ? m : W - m, y = sy > 0 ? m : H - m;
+      g.moveTo(x + sx * L, y); g.lineTo(x, y); g.lineTo(x, y + sy * L); }
+    g.stroke();
+    g.font = '600 15px "SF Mono", Menlo, monospace'; g.textBaseline = 'middle';
+    for (const [txt, right, bottom, d] of labels) { const n = Math.floor(txt.length * win(t, d, d + 0.45)); if (!n) continue;
+      const s = txt.slice(0, n) + (n < txt.length ? '▌' : ''); g.textAlign = right ? 'right' : 'left';
+      g.fillStyle = 'rgba(' + CY + ',' + (0.95 * out).toFixed(3) + ')';
+      g.fillText(s, right ? W - 62 : 62, bottom ? H - 62 : 62); }
+    /* the name, large, for an instant under the centre */
+    const na = Math.sin(Math.PI * win(t, 0.25, 1.75)) * out;
+    if (na > 0.01) { g.textAlign = 'center'; g.font = '300 ' + Math.round(Math.min(W, H) * 0.045) + 'px "SF Pro Display", "Helvetica Neue", sans-serif';
+      g.fillStyle = 'rgba(' + WH + ',' + (0.92 * na).toFixed(3) + ')';
+      const name = 'J . A . R . V . I . S', sp = (1 - ease(win(t, 0.25, 0.9))) * 30;
+      g.save(); g.translate(cx, cy + Math.min(W, H) * 0.34); g.fillText(name, 0, sp); g.restore();
+      g.font = '500 13px "SF Mono", Menlo, monospace'; g.fillStyle = 'rgba(' + CY + ',' + (0.85 * na).toFixed(3) + ')';
+      g.fillText('ONLINE  ·  我在', cx, cy + Math.min(W, H) * 0.34 + 44); } }
+
+  raf = requestAnimationFrame(frame);
+}
+
+window.play = function () {
+  size();
+  sparks = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const R = Math.hypot(W, H) * 0.6;
+  for (let i = 0; i < 220; i++) sparks.push({ a: rnd() * TAU, d: rnd() * 0.35, life: 0.7 + rnd() * 0.9, r0: 60 + rnd() * 80, v: R * (0.35 + rnd() * 0.75), tail: 40 + rnd() * 160, w: 0.8 + rnd() * 1.8, gold: rnd() > 0.82 });
+  labels = [['J.A.R.V.I.S  //  VOICE LINK', false, false, 0.30], [clock() + '  LOCAL', true, false, 0.42],
+            ['VOICEPRINT  ✓  OWNER', false, true, 0.55], ['LISTENING  ▮▮▮▯', true, true, 0.68]];
+  t0 = performance.now(); if (!raf) raf = requestAnimationFrame(frame);
+};
+if (location.hash === '#demo') { document.body.style.background = '#0a1526'; setTimeout(window.play, 300); }
+</script></body></html>

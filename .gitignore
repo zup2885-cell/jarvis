@@ -1,0 +1,22 @@
+# Python & runtime
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+python/
+
+# macOS
+.DS_Store
+._*
+
+# Local secrets & user runtime data (never commit)
+.env
+config.json
+feishu.json
+mihome.json
+voiceprint.json
+*.log
+*.sqlite3
+*.sqlite3-*
+hud/_deck/

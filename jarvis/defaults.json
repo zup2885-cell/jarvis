@@ -1,0 +1,10 @@
+{
+  "voice_lang": "zh", "reply_lang": "zh",
+  "llm": {"off": true},
+  "ask_first": false, "guest_chat": true, "fast_reply": true, "morning_brief": true,
+  "follow_seconds": 45, "barge_ms": 450, "vad_silence": 0.48, "hold": 0.0, "tts_speed": 1.15,
+  "orb": true, "orb_pos": "center", "orb_linger": 90, "wake_flash": true, "stage_linger": 9,
+  "stage": {"on": true, "morning": true, "sound": true, "dim": 0.95},
+  "larkapp": {"on": true, "send": true, "confirm_send": true, "announce": "full", "watch_seconds": 2.5},
+  "anyapp": {"on": true, "instant": true}
+}
